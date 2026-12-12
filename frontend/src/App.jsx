@@ -11,7 +11,7 @@ export default function App() {
       <div className="minimal-header">
         <Link to="/login" className="brand">
           <span className="brand-icon">
-            <Dumbbell size={22} />
+            <img src="/KL_LOGO.png" alt="Kaumodaki Lifts" />
           </span>
           <span className="brand-name">
             KAUMODAKI
