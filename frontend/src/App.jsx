@@ -1,33 +1,54 @@
 
-import { Routes, Route, Navigate, Link } from "react-router-dom";
+import { Routes, Route, Navigate, Link, useLocation } from "react-router-dom";
 import { Dumbbell } from "lucide-react";
+import GymOwnerLayout from "./components/GymOwnerLayout";
+
+import { GymOverview, GymMembers, GymTrainers, GymAttendance, GymPayments, GymFinances, GymPlans, GymReports, GymSettings } from "./pages/gym/GymOwnerPages";
 import Login from "./pages/Login";
 import Register from "./pages/Register";
 import ThemeToggle from "./components/ThemeToggle";
 
 export default function App() {
+  const location = useLocation();
+
+  const isGymRoute = location.pathname.startsWith("/gym");
+
   return (
     <>
-      <div className="minimal-header">
-        <Link to="/login" className="brand">
-          <span className="brand-icon">
-            <img src="/KL_LOGO.png" alt="Kaumodaki Lifts" />
-          </span>
-          <span className="brand-name">
-            KAUMODAKI
-            <small>LIFTS</small>
-          </span>
-        </Link>
+      {!isGymRoute && (
+        <header className="minimal-header">
+          <Link to="/login" className="brand">
+            <span className="brand-icon">
+              <img src="/KL_LOGO.png" alt="Kaumodaki Lifts" />
+            </span>
 
-        <ThemeToggle />
-      </div>
+            <span className="brand-name">
+              KAUMODAKI
+              <small>LIFTS</small>
+            </span>
+          </Link>
+
+          <ThemeToggle />
+        </header>
+      )}
 
       <Routes>
         <Route path="/" element={<Navigate to="/login" replace />} />
         <Route path="/login" element={<Login />} />
         <Route path="/register" element={<Register />} />
         <Route path="/admin/dashboard" element={<Dashboard />} />
-        <Route path="/gym/dashboard" element={<Dashboard />} />
+        <Route path="/gym" element={<GymOwnerLayout />}>
+          <Route index element={<Navigate to="dashboard" replace />} />
+          <Route path="dashboard" element={<GymOverview />} />
+          <Route path="members" element={<GymMembers />} />
+          <Route path="trainers" element={<GymTrainers />} />
+          <Route path="attendance" element={<GymAttendance />} />
+          <Route path="payments" element={<GymPayments />} />
+          <Route path="finances" element={<GymFinances />} />
+          <Route path="plans" element={<GymPlans />} />
+          <Route path="reports" element={<GymReports />} />
+          <Route path="settings" element={<GymSettings />} />
+        </Route>
         <Route path="*" element={<Navigate to="/login" replace />} />
       </Routes>
     </>

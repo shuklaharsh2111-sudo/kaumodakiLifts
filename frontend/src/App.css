@@ -1,17 +1,13 @@
-
 /* =================================
    KAUMODAKI LIFTS - ROYAL THEME
 ================================= */
-
 :root {
   --gold: #c9a45c;
   --gold-light: #e8ce91;
   --royal: #741923;
   --royal-dark: #350b12;
 }
-
 /* FIXED HEADER */
-
 .minimal-header {
   position: fixed;
   top: 0;
@@ -25,11 +21,9 @@
   justify-content: space-between;
   pointer-events: none;
 }
-
 .minimal-header > * {
   pointer-events: auto;
 }
-
 .minimal-header .brand {
   display: flex;
   align-items: center;
@@ -39,20 +33,17 @@
   font: 700 19px Georgia, serif;
   letter-spacing: 1.5px;
 }
-
 .brand-name {
   display: flex;
   flex-direction: column;
   line-height: 1.1;
 }
-
 .brand-name small {
   margin-top: 4px;
   font: 700 9px Inter, sans-serif;
   letter-spacing: 4px;
   color: var(--gold);
 }
-
 .brand-icon {
   width: 43px;
   height: 43px;
@@ -64,9 +55,7 @@
   border-radius: 11px;
   box-shadow: 0 3px 15px #0003;
 }
-
 /* THEME BUTTON */
-
 .theme-toggle {
   width: 41px;
   height: 41px;
@@ -79,15 +68,12 @@
   cursor: pointer;
   transition: .25s;
 }
-
 .theme-toggle:hover {
   background: var(--gold);
   color: #351016;
   box-shadow: 0 0 16px #c9a45c66;
 }
-
 /* AUTH BACKGROUND */
-
 .auth-page {
   min-height: 100vh;
   display: flex;
@@ -98,9 +84,7 @@
     radial-gradient(ellipse at 50% 45%, #6b2027 0%, transparent 60%),
     linear-gradient(135deg, #25070d, #430e17 55%, #21070c);
 }
-
 /* AUTH CARD */
-
 .auth-card {
   position: relative;
   width: 100%;
@@ -115,15 +99,12 @@
     0 20px 55px #0008,
     inset 0 0 25px #d4ad5820;
 }
-
 .register-card,
 .register-page .auth-card {
   max-width: 430px;
   padding: 25px 30px;
 }
-
 /* ROYAL CARD DETAIL */
-
 .auth-card::before {
   content: "";
   position: absolute;
@@ -132,44 +113,35 @@
   border-radius: 10px;
   pointer-events: none;
 }
-
 /* HEADING */
-
 .auth-heading {
   margin-bottom: 23px;
 }
-
 .auth-heading h1 {
   margin: 0 0 8px;
   color: #f1d69d;
   font: 700 30px Georgia, serif;
 }
-
 .auth-heading p {
   margin: 0;
   color: #d2bda0;
   font-size: 13px;
   line-height: 1.7;
 }
-
 /* FORM */
-
 .auth-card form,
 .auth-form {
   display: flex;
   flex-direction: column;
   gap: 8px;
 }
-
 .auth-card label {
   margin-top: 4px;
   color: #e7c989;
   font-size: 12px;
   font-weight: 700;
 }
-
 /* INPUTS */
-
 .input-wrap {
   height: 44px;
   display: flex;
@@ -182,13 +154,11 @@
   border-radius: 8px;
   transition: .2s;
 }
-
 .input-wrap:focus-within {
   border-color: #f0d18a;
   box-shadow: 0 0 0 3px #d9b76b30;
   background: #fff9ec;
 }
-
 .input-wrap input {
   width: 100%;
   height: 100%;
@@ -198,13 +168,10 @@
   color: #351016;
   font-size: 12px;
 }
-
 .input-wrap input::placeholder {
   color: #967f60;
 }
-
 /* BUTTON */
-
 .primary-btn {
   width: 100%;
   min-height: 45px;
@@ -222,39 +189,31 @@
   cursor: pointer;
   transition: .25s;
 }
-
 .primary-btn:hover {
   transform: translateY(-2px);
   box-shadow: 0 7px 22px #d2aa5c44;
 }
-
 .primary-btn:disabled {
   opacity: .65;
   cursor: not-allowed;
   transform: none;
 }
-
 /* FOOTER */
-
 .auth-footer {
   margin-top: 19px;
   color: #d2bda0;
   text-align: center;
   font-size: 12px;
 }
-
 .auth-footer a {
   color: #edce89;
   font-weight: 700;
   text-decoration: none;
 }
-
 .auth-footer a:hover {
   text-decoration: underline;
 }
-
 /* ERROR */
-
 .error-message {
   padding: 9px;
   color: #ffd0c9;
@@ -263,35 +222,26 @@
   border-radius: 6px;
   font-size: 12px;
 }
-
 /* REGISTER */
-
 .register-page .auth-heading {
   margin-bottom: 15px;
 }
-
 .register-page .auth-card form {
   gap: 5px;
 }
-
 .register-page .input-wrap {
   height: 40px;
 }
-
 .register-page .auth-footer {
   margin-top: 13px;
 }
-
 /* REMOVE PROMOTIONAL PANEL */
-
 .auth-side,
 .auth-promo,
 .auth-visual {
   display: none !important;
 }
-
 /* DASHBOARD */
-
 .dashboard-placeholder {
   min-height: 100vh;
   display: flex;
@@ -301,66 +251,53 @@
   text-align: center;
   padding: 30px;
 }
-
 .dashboard-placeholder h1 {
   color: var(--gold);
   font: 700 38px Georgia, serif;
 }
-
 .dashboard-placeholder p {
   color: var(--muted);
   margin-bottom: 20px;
 }
-
 .dashboard-placeholder .primary-btn {
   max-width: 180px;
 }
-
 .loading {
   min-height: 70vh;
   display: grid;
   place-items: center;
   color: var(--muted);
 }
-
 /* RESPONSIVE */
-
 @media (max-width: 600px) {
   .minimal-header {
     height: 65px;
     padding: 0 17px;
   }
-
   .minimal-header .brand {
     font-size: 16px;
     gap: 8px;
   }
-
   .brand-icon {
     width: 37px;
     height: 37px;
   }
-
   .theme-toggle {
     width: 37px;
     height: 37px;
   }
-
   .auth-page {
     padding: 85px 15px 25px;
   }
-
   .auth-card,
   .register-card,
   .register-page .auth-card {
     padding: 25px 20px;
   }
-
   .auth-heading h1 {
     font-size: 26px;
   }
 }
-
 .brand-icon {
   width: 43px;
   height: 43px;
@@ -372,10 +309,15 @@
   background: transparent;
   flex-shrink: 0;
 }
-
 .brand-icon img {
   width: 100%;
   height: 100%;
   object-fit: contain;
   display: block;
+}
+@media (max-width: 600px) {
+  .brand-icon {
+    width: 37px;
+    height: 37px;
+  }
 }

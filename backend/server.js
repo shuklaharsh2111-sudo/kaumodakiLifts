@@ -5,9 +5,10 @@ import cookieParser from "cookie-parser";
 import cors from "cors";
 import path from "path";
 import { fileURLToPath } from "url";
-
 import connectDB from "./config/db.js";
 import authRoutes from "./routes/authRoutes.js";
+import memberRoutes from "./routes/memberRoutes.js";
+import trainerRoutes from "./routes/trainerRoutes.js";
 
 dotenv.config();
 
@@ -36,6 +37,8 @@ app.get("/api/health", (req, res) => {
 
 // Authentication Routes
 app.use("/api/auth", authRoutes);
+app.use("/api/members", memberRoutes);
+app.use("/api/trainers", trainerRoutes);
 
 // API 404 Handler
 app.use("/api", (req, res) => {
