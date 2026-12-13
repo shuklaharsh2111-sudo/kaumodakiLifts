@@ -74,6 +74,43 @@ const userSchema = new mongoose.Schema(
     membershipEndDate: {
       type: Date,
       default: null
+    },
+
+    // PAYMENT DETAILS
+    amountToBePaid: {
+      type: Number,
+      default: 0,
+      min: 0
+    },
+
+    amountPaid: {
+      type: Number,
+      default: 0,
+      min: 0
+    },
+
+    pendingAmount: {
+      type: Number,
+      default: 0,
+      min: 0
+    },
+
+    // TRAINER ASSIGNMENT
+    trainerRequired: {
+      type: Boolean,
+      default: false
+    },
+
+    assignedTrainer: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "Trainer",
+      default: null
+    },
+
+    // PAYMENT REMINDER
+    reminderDate: {
+      type: Date,
+      default: null
     }
   },
   {

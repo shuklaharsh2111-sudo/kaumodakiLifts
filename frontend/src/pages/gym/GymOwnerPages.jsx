@@ -107,6 +107,7 @@ function addDays(dateString, days) {
         new Date(Date.UTC(year, month - 1, day + days))
     );
 }
+
 const initialForm = {
     name: "",
     email: "",
@@ -114,8 +115,14 @@ const initialForm = {
     trainingTypes: [],
     customTrainingType: "",
     membershipStartDate: getTodayString(),
-    membershipTenureMonths: "1"
+    membershipTenureMonths: "1",
+    amountToBePaid: "0",
+    amountPaid: "0",
+    trainerRequired: false,
+    assignedTrainer: "",
+    reminderDate: ""
 };
+
 function MemberModal({
     open,
     onClose,
@@ -126,8 +133,12 @@ function MemberModal({
 }) {
     const [form, setForm] = useState(initialForm);
     const [error, setError] = useState("");
+    const [trainers, setTrainers] = useState([]);
+    const [trainersLoading, setTrainersLoading] = useState(false);
+
     useEffect(() => {
         if (!open) return;
+
         if (member) {
             setForm({
                 name: member.name || "",
@@ -136,9 +147,14 @@ function MemberModal({
                 trainingTypes: member.trainingTypes || [],
                 customTrainingType: member.customTrainingType || "",
                 membershipStartDate: getDateString(member.membershipStartDate),
-                membershipTenureMonths: String(
-                    member.membershipTenureMonths || 1
-                )
+                membershipTenureMonths: String(member.membershipTenureMonths || 1),
+                amountToBePaid: String(member.amountToBePaid ?? 0),
+                amountPaid: String(member.amountPaid ?? 0),
+                trainerRequired: Boolean(member.trainerRequired),
+                assignedTrainer: member.assignedTrainer?._id || member.assignedTrainer || "",
+                reminderDate: member.reminderDate
+                    ? getDateString(member.reminderDate)
+                    : ""
             });
         } else {
             setForm({
@@ -146,57 +162,168 @@ function MemberModal({
                 membershipStartDate: getTodayString()
             });
         }
+
         setError("");
     }, [open, member]);
+
+    useEffect(() => {
+        if (!open || mode === "renew") return;
+
+        const fetchAvailableTrainers = async () => {
+            try {
+                setTrainersLoading(true);
+
+                const { data } = await api.get("/trainers", {
+                    params: { status: "active" }
+                });
+
+                setTrainers(data.trainers || []);
+            } catch (error) {
+                console.error("Unable to fetch trainers:", error);
+                setTrainers([]);
+            } finally {
+                setTrainersLoading(false);
+            }
+        };
+
+        fetchAvailableTrainers();
+    }, [open, mode]);
+
     if (!open) return null;
+
     const endDate = addCalendarMonths(
         form.membershipStartDate,
         form.membershipTenureMonths
     );
+
+    const totalAmount = Number(form.amountToBePaid || 0);
+    const paidAmount = Number(form.amountPaid || 0);
+    const pendingAmount = Math.max(0, totalAmount - paidAmount);
+
     const update = (e) => {
+        const { name, value } = e.target;
+
         setForm((previous) => ({
             ...previous,
-            [e.target.name]: e.target.value
+            [name]: value
         }));
     };
+
     const toggleTraining = (type) => {
         setForm((previous) => {
             const exists = previous.trainingTypes.includes(type);
+
+            const nextTypes = exists
+                ? previous.trainingTypes.filter((item) => item !== type)
+                : [...previous.trainingTypes, type];
+
             return {
                 ...previous,
-                trainingTypes: exists
-                    ? previous.trainingTypes.filter((item) => item !== type)
-                    : [...previous.trainingTypes, type],
+                trainingTypes: nextTypes,
                 customTrainingType:
                     type === "Others" && exists
                         ? ""
-                        : previous.customTrainingType
+                        : previous.customTrainingType,
+                assignedTrainer: ""
             };
         });
     };
+
+    const matchingTrainers = trainers.filter((trainer) => {
+        const memberTypes = form.trainingTypes.flatMap((type) => {
+            if (type === "Others") {
+                return [
+                    form.customTrainingType.trim().toLowerCase()
+                ];
+            }
+
+            return type.split("+").map((item) => item.trim().toLowerCase());
+        });
+
+        const trainerTypes = (trainer.specialities || []).flatMap((type) => {
+            if (type === "Others") {
+                return [
+                    (trainer.customSpeciality || "").trim().toLowerCase()
+                ];
+            }
+
+            return type.split("+").map((item) => item.trim().toLowerCase());
+        });
+
+        return memberTypes.some((type) =>
+            type && trainerTypes.includes(type)
+        );
+    });
+
     const handleSubmit = async (e) => {
         e.preventDefault();
         setError("");
-        if (!form.trainingTypes.length) {
+
+        if (mode !== "renew" && !form.trainingTypes.length) {
             setError("Please select at least one training type.");
             return;
         }
+
         if (
+            mode !== "renew" &&
             form.trainingTypes.includes("Others") &&
             !form.customTrainingType.trim()
         ) {
             setError("Please specify the other training type.");
             return;
         }
+
         if (!endDate) {
             setError("Please provide a valid membership duration.");
             return;
         }
-        const result = await onSave(form);
+
+        if (mode !== "renew") {
+            if (
+                !Number.isFinite(totalAmount) ||
+                !Number.isFinite(paidAmount) ||
+                totalAmount < 0 ||
+                paidAmount < 0
+            ) {
+                setError("Please enter valid payment amounts.");
+                return;
+            }
+
+            if (paidAmount > totalAmount) {
+                setError("Amount paid cannot be greater than amount to be paid.");
+                return;
+            }
+
+            if (form.trainerRequired && !form.assignedTrainer) {
+                setError("Please select a trainer.");
+                return;
+            }
+
+            if (
+                form.trainerRequired &&
+                !matchingTrainers.some(
+                    (trainer) => trainer._id === form.assignedTrainer
+                )
+            ) {
+                setError("Please select a trainer matching the training type.");
+                return;
+            }
+        }
+
+        const result = await onSave({
+            ...form,
+            amountToBePaid: totalAmount,
+            amountPaid: paidAmount,
+            trainerRequired: mode === "renew" ? undefined : form.trainerRequired,
+            assignedTrainer: mode === "renew" ? undefined : form.assignedTrainer,
+            reminderDate: mode === "renew" ? undefined : form.reminderDate
+        });
+
         if (result?.error) {
             setError(result.error);
         }
     };
+
     return (
         <div className="member-modal-overlay" onMouseDown={onClose}>
             <div
@@ -219,14 +346,17 @@ function MemberModal({
                                 : "Enter the member's personal and membership details."}
                         </p>
                     </div>
+
                     <button
                         type="button"
                         className="modal-close"
                         onClick={onClose}
+                        disabled={saving}
                     >
                         <X size={20} />
                     </button>
                 </div>
+
                 <form onSubmit={handleSubmit}>
                     {mode !== "renew" && (
                         <>
@@ -244,6 +374,7 @@ function MemberModal({
                                         />
                                     </div>
                                 </div>
+
                                 <div className="member-field">
                                     <label>Contact Number *</label>
                                     <div className="member-input-wrap">
@@ -258,6 +389,7 @@ function MemberModal({
                                         />
                                     </div>
                                 </div>
+
                                 <div className="member-field">
                                     <label>Email Address *</label>
                                     <div className="member-input-wrap">
@@ -273,9 +405,11 @@ function MemberModal({
                                     </div>
                                 </div>
                             </div>
+
                             <div className="member-field training-field">
                                 <label>Training Type *</label>
                                 <p>Select all that apply.</p>
+
                                 <div className="training-options">
                                     {TRAINING_OPTIONS.map((type) => (
                                         <label
@@ -295,6 +429,7 @@ function MemberModal({
                                     ))}
                                 </div>
                             </div>
+
                             {form.trainingTypes.includes("Others") && (
                                 <div className="member-field">
                                     <label>Specify Other Training *</label>
@@ -308,8 +443,162 @@ function MemberModal({
                                     />
                                 </div>
                             )}
+
+                            <div className="member-extra-section">
+                                <h3>Payment Details</h3>
+
+                                <div className="member-form-grid">
+                                    <div className="member-field">
+                                        <label>Amount to be Paid (₹) *</label>
+                                        <div className="member-input-wrap">
+                                            <IndianRupee size={17} />
+                                            <input
+                                                type="number"
+                                                name="amountToBePaid"
+                                                min="0"
+                                                step="0.01"
+                                                value={form.amountToBePaid}
+                                                onChange={update}
+                                                required
+                                            />
+                                        </div>
+                                    </div>
+
+                                    <div className="member-field">
+                                        <label>Amount Paid (₹) *</label>
+                                        <div className="member-input-wrap">
+                                            <IndianRupee size={17} />
+                                            <input
+                                                type="number"
+                                                name="amountPaid"
+                                                min="0"
+                                                step="0.01"
+                                                max={form.amountToBePaid || "0"}
+                                                value={form.amountPaid}
+                                                onChange={update}
+                                                required
+                                            />
+                                        </div>
+                                    </div>
+
+                                    <div className="member-field full-width">
+                                        <label>Pending Amount</label>
+                                        <div className="member-pending-preview">
+                                            ₹{pendingAmount.toLocaleString("en-IN", {
+                                                minimumFractionDigits: 2,
+                                                maximumFractionDigits: 2
+                                            })}
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div className="member-extra-section">
+                                <h3>Trainer Assignment</h3>
+
+                                <div className="member-field">
+                                    <label>Trainer Required? *</label>
+                                    <div className="member-trainer-choice">
+                                        <label>
+                                            <input
+                                                type="radio"
+                                                name="trainerRequired"
+                                                checked={form.trainerRequired === true}
+                                                onChange={() =>
+                                                    setForm((previous) => ({
+                                                        ...previous,
+                                                        trainerRequired: true,
+                                                        assignedTrainer: ""
+                                                    }))
+                                                }
+                                            />
+                                            Yes
+                                        </label>
+
+                                        <label>
+                                            <input
+                                                type="radio"
+                                                name="trainerRequired"
+                                                checked={form.trainerRequired === false}
+                                                onChange={() =>
+                                                    setForm((previous) => ({
+                                                        ...previous,
+                                                        trainerRequired: false,
+                                                        assignedTrainer: ""
+                                                    }))
+                                                }
+                                            />
+                                            No
+                                        </label>
+                                    </div>
+                                </div>
+
+                                {form.trainerRequired && (
+                                    <div className="member-field">
+                                        <label>Select Trainer *</label>
+
+                                        <select
+                                            className="member-plain-input"
+                                            name="assignedTrainer"
+                                            value={form.assignedTrainer}
+                                            onChange={update}
+                                            required
+                                            disabled={trainersLoading}
+                                        >
+                                            <option value="">
+                                                {trainersLoading
+                                                    ? "Loading trainers..."
+                                                    : "Select matching trainer"}
+                                            </option>
+
+                                            {matchingTrainers.map((trainer) => (
+                                                <option
+                                                    key={trainer._id}
+                                                    value={trainer._id}
+                                                >
+                                                    {trainer.name} — {trainer.specialities
+                                                        .map((item) =>
+                                                            item === "Others"
+                                                                ? trainer.customSpeciality || "Others"
+                                                                : item
+                                                        )
+                                                        .join(", ")}
+                                                </option>
+                                            ))}
+                                        </select>
+
+                                        {!trainersLoading && matchingTrainers.length === 0 && (
+                                            <p className="member-field-hint">
+                                                No active trainer is available for the selected training type.
+                                                Add a matching trainer from the Trainers section first.
+                                            </p>
+                                        )}
+                                    </div>
+                                )}
+                            </div>
+
+                            <div className="member-extra-section">
+                                <h3>Payment Reminder</h3>
+
+                                <div className="member-field">
+                                    <label>Reminder Date</label>
+                                    <div className="member-input-wrap">
+                                        <CalendarDays size={17} />
+                                        <input
+                                            type="date"
+                                            name="reminderDate"
+                                            value={form.reminderDate}
+                                            onChange={update}
+                                        />
+                                    </div>
+                                    <p className="member-field-hint">
+                                        Select the date on which you want to follow up for pending payment.
+                                    </p>
+                                </div>
+                            </div>
                         </>
                     )}
+
                     <div className="member-form-grid membership-fields">
                         <div className="member-field">
                             <label>
@@ -328,6 +617,7 @@ function MemberModal({
                                 />
                             </div>
                         </div>
+
                         <div className="member-field">
                             <label>Membership Tenure *</label>
                             <div className="member-input-wrap">
@@ -344,6 +634,7 @@ function MemberModal({
                             </div>
                         </div>
                     </div>
+
                     <div className="membership-end-preview">
                         <div>
                             <span>MEMBERSHIP END DATE</span>
@@ -351,9 +642,9 @@ function MemberModal({
                         </div>
                         <CalendarDays size={23} />
                     </div>
-                    {error && (
-                        <div className="member-error">{error}</div>
-                    )}
+
+                    {error && <div className="member-error">{error}</div>}
+
                     <div className="member-modal-actions">
                         <button
                             type="button"
@@ -363,6 +654,7 @@ function MemberModal({
                         >
                             Cancel
                         </button>
+
                         <button
                             type="submit"
                             className="member-submit-btn"
@@ -553,9 +845,9 @@ export function GymMembers() {
             setSaving(true);
             const payload = {
                 ...form,
-                membershipTenureMonths: Number(
-                    form.membershipTenureMonths
-                )
+                membershipTenureMonths: Number(form.membershipTenureMonths),
+                amountToBePaid: Number(form.amountToBePaid),
+                amountPaid: Number(form.amountPaid)
             };
             if (mode === "edit") {
                 await api.patch(

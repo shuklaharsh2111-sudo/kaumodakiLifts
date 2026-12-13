@@ -1638,3 +1638,92 @@
     width: 100%;
   }
 }
+
+
+/* MEMBER PAYMENT, TRAINER AND REMINDER FIELDS */
+
+.member-extra-section {
+    margin-top: 24px;
+    padding-top: 20px;
+    border-top: 1px solid var(--gym-border, #e6e0d8);
+}
+
+.member-extra-section h3 {
+    margin: 0 0 17px;
+    color: var(--gym-text, #29211f);
+    font-size: 15px;
+    font-weight: 700;
+}
+
+.member-pending-preview {
+    min-height: 44px;
+    display: flex;
+    align-items: center;
+    padding: 0 13px;
+    border: 1px solid var(--gym-border, #e6e0d8);
+    border-radius: 9px;
+    background: var(--gym-surface, #faf8f4);
+    color: var(--gym-accent, #a77b35);
+    font-weight: 700;
+}
+
+.member-trainer-choice {
+    display: flex;
+    align-items: center;
+    gap: 22px;
+    min-height: 42px;
+}
+
+.member-trainer-choice label {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--gym-text, #29211f);
+    font-size: 14px;
+    cursor: pointer;
+}
+
+.member-trainer-choice input {
+    accent-color: var(--gym-accent, #a77b35);
+    width: 16px;
+    height: 16px;
+}
+
+.member-field-hint {
+    margin: 8px 0 0;
+    color: var(--gym-muted, #89817a);
+    font-size: 12px;
+    line-height: 1.5;
+}
+
+.member-field select.member-plain-input {
+    width: 100%;
+    min-height: 45px;
+    padding: 0 12px;
+    border: 1px solid var(--gym-border, #e6e0d8);
+    border-radius: 9px;
+    background: var(--gym-surface, #fff);
+    color: var(--gym-text, #29211f);
+    font: inherit;
+    outline: none;
+}
+
+.member-field select.member-plain-input:focus {
+    border-color: var(--gym-accent, #a77b35);
+}
+
+.member-field select.member-plain-input:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+@media (max-width: 600px) {
+    .member-extra-section {
+        margin-top: 19px;
+        padding-top: 16px;
+    }
+
+    .member-trainer-choice {
+        gap: 18px;
+    }
+}
