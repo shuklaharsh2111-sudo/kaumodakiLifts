@@ -45,31 +45,25 @@ const addMonths = (date, months) => {
         Date.UTC(targetYear, targetMonthIndex, Math.min(day, lastDay))
     );
 };
-
 const validateMembership = (startDateValue, tenureValue) => {
     const startDate = parseDateOnly(startDateValue);
     const tenure = Number(tenureValue);
-
     if (!startDate) {
         return {
             error: "Please provide a valid membership start date."
         };
     }
-
     if (!Number.isInteger(tenure) || tenure < 1 || tenure > 120) {
         return {
             error: "Membership tenure must be between 1 and 120 months."
         };
     }
-
     return {
         membershipStartDate: startDate,
         membershipTenureMonths: tenure,
         membershipEndDate: addMonths(startDate, tenure)
     };
 };
-
-
 const validateTraining = (trainingTypes, customTrainingType) => {
     if (
         !Array.isArray(trainingTypes) ||
@@ -79,17 +73,14 @@ const validateTraining = (trainingTypes, customTrainingType) => {
             error: "Please select at least one training type."
         };
     }
-
     const validTypes = trainingTypes.every((type) =>
         ALLOWED_TRAINING_TYPES.includes(type)
     );
-
     if (!validTypes) {
         return {
             error: "Invalid training type selected."
         };
     }
-
     if (
         trainingTypes.includes("Others") &&
         !String(customTrainingType || "").trim()
@@ -98,7 +89,6 @@ const validateTraining = (trainingTypes, customTrainingType) => {
             error: "Please specify the other training type."
         };
     }
-
     return {
         trainingTypes,
         customTrainingType: trainingTypes.includes("Others")
@@ -106,7 +96,6 @@ const validateTraining = (trainingTypes, customTrainingType) => {
             : ""
     };
 };
-
 const getMembershipStatus = (endDate) => {
     if (!endDate) return "Unknown";
     const today = new Date();
@@ -191,6 +180,8 @@ const validateTrainerAssignment = async ({
     }
     return { assignedTrainer: trainer._id };
 };
+
+
 // ADD MEMBER
 export const addMember = async (req, res) => {
     try {
@@ -208,94 +199,129 @@ export const addMember = async (req, res) => {
             assignedTrainer,
             reminderDate
         } = req.body;
+
         if (!req.user.gymId) {
             return res.status(403).json({
                 message: "Gym account not found."
             });
         }
+
         if (!name?.trim() || !email?.trim() || !phone?.trim()) {
             return res.status(400).json({
                 message: "Name, email and contact number are required."
             });
         }
+
         const normalizedEmail = email.toLowerCase().trim();
-        const trainingError = validateTraining(
+
+        // TRAINING VALIDATION
+        const training = validateTraining(
             trainingTypes,
             customTrainingType
         );
-        if (trainingError) {
-            return res.status(400).json({ message: trainingError });
+
+        // IMPORTANT: Check only training.error
+        if (training.error) {
+            return res.status(400).json({
+                message: training.error
+            });
         }
+
+        // MEMBERSHIP VALIDATION
         const membership = validateMembership(
             membershipStartDate,
             membershipTenureMonths
         );
+
         if (membership.error) {
             return res.status(400).json({
                 message: membership.error
             });
         }
+
         // PAYMENT VALIDATION
-        const payment = validatePayment(amountToBePaid, amountPaid);
+        const payment = validatePayment(
+            amountToBePaid,
+            amountPaid
+        );
+
         if (payment.error) {
-            return res.status(400).json({ message: payment.error });
+            return res.status(400).json({
+                message: payment.error
+            });
         }
+
         // REMINDER DATE VALIDATION
         const parsedReminderDate = parseOptionalDate(reminderDate);
+
         if (reminderDate && !parsedReminderDate) {
             return res.status(400).json({
                 message: "Please provide a valid reminder date."
             });
         }
+
         // TRAINER VALIDATION
         const trainerAssignment = await validateTrainerAssignment({
             trainerRequired,
             assignedTrainer,
-            trainingTypes,
-            customTrainingType,
+            trainingTypes: training.trainingTypes,
+            customTrainingType: training.customTrainingType,
             gymId: req.user.gymId
         });
+
         if (trainerAssignment.error) {
             return res.status(400).json({
                 message: trainerAssignment.error
             });
         }
+
+        // GYM VALIDATION
         const gym = await Gym.findById(req.user.gymId);
+
         if (!gym || gym.status !== "active") {
             return res.status(403).json({
                 message: "Your gym account is unavailable."
             });
         }
+
+        // DUPLICATE EMAIL CHECK
         const existingMember = await User.findOne({
             email: normalizedEmail
         });
+
         if (existingMember) {
             return res.status(409).json({
                 message: "This email is already registered."
             });
         }
+
         // CREATE MEMBER
         const member = await User.create({
             name: name.trim(),
             email: normalizedEmail,
             phone: phone.trim(),
+
             role: "member",
             gymId: req.user.gymId,
             status: "active",
-            trainingTypes,
-            customTrainingType: trainingTypes.includes("Others")
-                ? customTrainingType.trim()
-                : "",
-            membershipStartDate: membership.startDate,
-            membershipTenureMonths: membership.tenure,
-            membershipEndDate: membership.endDate,
+
+            trainingTypes: training.trainingTypes,
+            customTrainingType: training.customTrainingType,
+
+            membershipStartDate: membership.membershipStartDate,
+            membershipTenureMonths: membership.membershipTenureMonths,
+            membershipEndDate: membership.membershipEndDate,
+
             amountToBePaid: payment.amountToBePaid,
             amountPaid: payment.amountPaid,
             pendingAmount: payment.pendingAmount,
+
             trainerRequired,
             assignedTrainer: trainerAssignment.assignedTrainer,
+
             reminderDate: parsedReminderDate
         });
+
         return res.status(201).json({
             message: "Member added successfully.",
             member: {
@@ -305,18 +331,22 @@ export const addMember = async (req, res) => {
                 )
             }
         });
+
     } catch (error) {
         console.error("Add member error:", error);
+
         if (error.code === 11000) {
             return res.status(409).json({
                 message: "This email is already registered."
             });
         }
+
         return res.status(500).json({
             message: "Unable to add member."
         });
     }
 };
+
 // GET MEMBERS
 export const getMembers = async (req, res) => {
     try {
@@ -353,18 +383,14 @@ export const getMembers = async (req, res) => {
     }
 };
 // UPDATE MEMBER
-
-
 export const updateMember = async (req, res) => {
     try {
         const gym = await Gym.findById(req.user.gymId);
-
         if (!gym) {
             return res.status(404).json({
                 message: "Gym not found."
             });
         }
-
         const {
             name,
             email,
@@ -379,55 +405,46 @@ export const updateMember = async (req, res) => {
             assignedTrainer,
             reminderDate
         } = req.body;
-
         const member = await User.findOne({
             _id: req.params.id,
             gymId: gym._id,
             role: "member"
         });
-
         if (!member) {
             return res.status(404).json({
                 message: "Member not found."
             });
         }
-
         // Validate training details
         const training = validateTraining(
             trainingTypes,
             customTrainingType
         );
-
         if (training.error) {
             return res.status(400).json({
                 message: training.error
             });
         }
-
         // Validate membership details
         const membership = validateMembership(
             membershipStartDate,
             membershipTenureMonths
         );
-
         if (membership.error) {
             return res.status(400).json({
                 message: membership.error
             });
         }
-
         // Validate payment details
         const payment = validatePayment(
             amountToBePaid,
             amountPaid
         );
-
         if (payment.error) {
             return res.status(400).json({
                 message: payment.error
             });
         }
-
         // Validate trainer assignment
         const trainerAssignment = await validateTrainerAssignment({
             trainerRequired: trainerRequired === true || trainerRequired === "true",
@@ -436,61 +453,46 @@ export const updateMember = async (req, res) => {
             customTrainingType: training.customTrainingType,
             gymId: gym._id
         });
-
         if (trainerAssignment.error) {
             return res.status(400).json({
                 message: trainerAssignment.error
             });
         }
-
         // Validate reminder date
         const parsedReminderDate = parseOptionalDate(reminderDate);
-
         if (reminderDate && !parsedReminderDate) {
             return res.status(400).json({
                 message: "Please enter a valid reminder date."
             });
         }
-
         // Update member details
         member.name = name?.trim();
         member.email = email?.trim().toLowerCase();
         member.phone = phone?.trim();
-
         member.trainingTypes = training.trainingTypes;
         member.customTrainingType = training.customTrainingType;
-
         member.membershipStartDate = membership.membershipStartDate;
         member.membershipTenureMonths = membership.membershipTenureMonths;
         member.membershipEndDate = membership.membershipEndDate;
-
         member.amountToBePaid = payment.amountToBePaid;
         member.amountPaid = payment.amountPaid;
         member.pendingAmount = payment.pendingAmount;
-
         member.trainerRequired = trainerRequired === true || trainerRequired === "true";
         member.assignedTrainer = trainerAssignment.assignedTrainer;
-
         member.reminderDate = parsedReminderDate;
-
         await member.save();
-
         return res.status(200).json({
             message: "Member details updated successfully.",
             member
         });
-
     } catch (error) {
         console.error("Update Member Error:", error);
-
         return res.status(500).json({
             message: "Failed to update member.",
             error: error.message
         });
     }
 };
-
-
 // RENEW MEMBERSHIP
 export const renewMembership = async (req, res) => {
     try {

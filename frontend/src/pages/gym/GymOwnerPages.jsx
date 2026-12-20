@@ -107,7 +107,6 @@ function addDays(dateString, days) {
         new Date(Date.UTC(year, month - 1, day + days))
     );
 }
-
 const initialForm = {
     name: "",
     email: "",
@@ -122,7 +121,6 @@ const initialForm = {
     assignedTrainer: "",
     reminderDate: ""
 };
-
 function MemberModal({
     open,
     onClose,
@@ -135,10 +133,8 @@ function MemberModal({
     const [error, setError] = useState("");
     const [trainers, setTrainers] = useState([]);
     const [trainersLoading, setTrainersLoading] = useState(false);
-
     useEffect(() => {
         if (!open) return;
-
         if (member) {
             setForm({
                 name: member.name || "",
@@ -162,21 +158,16 @@ function MemberModal({
                 membershipStartDate: getTodayString()
             });
         }
-
         setError("");
     }, [open, member]);
-
     useEffect(() => {
         if (!open || mode === "renew") return;
-
         const fetchAvailableTrainers = async () => {
             try {
                 setTrainersLoading(true);
-
                 const { data } = await api.get("/trainers", {
                     params: { status: "active" }
                 });
-
                 setTrainers(data.trainers || []);
             } catch (error) {
                 console.error("Unable to fetch trainers:", error);
@@ -185,38 +176,29 @@ function MemberModal({
                 setTrainersLoading(false);
             }
         };
-
         fetchAvailableTrainers();
     }, [open, mode]);
-
     if (!open) return null;
-
     const endDate = addCalendarMonths(
         form.membershipStartDate,
         form.membershipTenureMonths
     );
-
     const totalAmount = Number(form.amountToBePaid || 0);
     const paidAmount = Number(form.amountPaid || 0);
     const pendingAmount = Math.max(0, totalAmount - paidAmount);
-
     const update = (e) => {
         const { name, value } = e.target;
-
         setForm((previous) => ({
             ...previous,
             [name]: value
         }));
     };
-
     const toggleTraining = (type) => {
         setForm((previous) => {
             const exists = previous.trainingTypes.includes(type);
-
             const nextTypes = exists
                 ? previous.trainingTypes.filter((item) => item !== type)
                 : [...previous.trainingTypes, type];
-
             return {
                 ...previous,
                 trainingTypes: nextTypes,
@@ -228,7 +210,6 @@ function MemberModal({
             };
         });
     };
-
     const matchingTrainers = trainers.filter((trainer) => {
         const memberTypes = form.trainingTypes.flatMap((type) => {
             if (type === "Others") {
@@ -236,34 +217,27 @@ function MemberModal({
                     form.customTrainingType.trim().toLowerCase()
                 ];
             }
-
             return type.split("+").map((item) => item.trim().toLowerCase());
         });
-
         const trainerTypes = (trainer.specialities || []).flatMap((type) => {
             if (type === "Others") {
                 return [
                     (trainer.customSpeciality || "").trim().toLowerCase()
                 ];
             }
-
             return type.split("+").map((item) => item.trim().toLowerCase());
         });
-
         return memberTypes.some((type) =>
             type && trainerTypes.includes(type)
         );
     });
-
     const handleSubmit = async (e) => {
         e.preventDefault();
         setError("");
-
         if (mode !== "renew" && !form.trainingTypes.length) {
             setError("Please select at least one training type.");
             return;
         }
-
         if (
             mode !== "renew" &&
             form.trainingTypes.includes("Others") &&
@@ -272,12 +246,10 @@ function MemberModal({
             setError("Please specify the other training type.");
             return;
         }
-
         if (!endDate) {
             setError("Please provide a valid membership duration.");
             return;
         }
-
         if (mode !== "renew") {
             if (
                 !Number.isFinite(totalAmount) ||
@@ -288,17 +260,14 @@ function MemberModal({
                 setError("Please enter valid payment amounts.");
                 return;
             }
-
             if (paidAmount > totalAmount) {
                 setError("Amount paid cannot be greater than amount to be paid.");
                 return;
             }
-
             if (form.trainerRequired && !form.assignedTrainer) {
                 setError("Please select a trainer.");
                 return;
             }
-
             if (
                 form.trainerRequired &&
                 !matchingTrainers.some(
@@ -309,7 +278,6 @@ function MemberModal({
                 return;
             }
         }
-
         const result = await onSave({
             ...form,
             amountToBePaid: totalAmount,
@@ -318,12 +286,10 @@ function MemberModal({
             assignedTrainer: mode === "renew" ? undefined : form.assignedTrainer,
             reminderDate: mode === "renew" ? undefined : form.reminderDate
         });
-
         if (result?.error) {
             setError(result.error);
         }
     };
-
     return (
         <div className="member-modal-overlay" onMouseDown={onClose}>
             <div
@@ -346,7 +312,6 @@ function MemberModal({
                                 : "Enter the member's personal and membership details."}
                         </p>
                     </div>
-
                     <button
                         type="button"
                         className="modal-close"
@@ -356,7 +321,6 @@ function MemberModal({
                         <X size={20} />
                     </button>
                 </div>
-
                 <form onSubmit={handleSubmit}>
                     {mode !== "renew" && (
                         <>
@@ -374,7 +338,6 @@ function MemberModal({
                                         />
                                     </div>
                                 </div>
-
                                 <div className="member-field">
                                     <label>Contact Number *</label>
                                     <div className="member-input-wrap">
@@ -389,7 +352,6 @@ function MemberModal({
                                         />
                                     </div>
                                 </div>
-
                                 <div className="member-field">
                                     <label>Email Address *</label>
                                     <div className="member-input-wrap">
@@ -405,11 +367,9 @@ function MemberModal({
                                     </div>
                                 </div>
                             </div>
-
                             <div className="member-field training-field">
                                 <label>Training Type *</label>
                                 <p>Select all that apply.</p>
-
                                 <div className="training-options">
                                     {TRAINING_OPTIONS.map((type) => (
                                         <label
@@ -429,7 +389,6 @@ function MemberModal({
                                     ))}
                                 </div>
                             </div>
-
                             {form.trainingTypes.includes("Others") && (
                                 <div className="member-field">
                                     <label>Specify Other Training *</label>
@@ -443,10 +402,8 @@ function MemberModal({
                                     />
                                 </div>
                             )}
-
                             <div className="member-extra-section">
                                 <h3>Payment Details</h3>
-
                                 <div className="member-form-grid">
                                     <div className="member-field">
                                         <label>Amount to be Paid (₹) *</label>
@@ -463,7 +420,6 @@ function MemberModal({
                                             />
                                         </div>
                                     </div>
-
                                     <div className="member-field">
                                         <label>Amount Paid (₹) *</label>
                                         <div className="member-input-wrap">
@@ -480,7 +436,6 @@ function MemberModal({
                                             />
                                         </div>
                                     </div>
-
                                     <div className="member-field full-width">
                                         <label>Pending Amount</label>
                                         <div className="member-pending-preview">
@@ -492,10 +447,8 @@ function MemberModal({
                                     </div>
                                 </div>
                             </div>
-
                             <div className="member-extra-section">
                                 <h3>Trainer Assignment</h3>
-
                                 <div className="member-field">
                                     <label>Trainer Required? *</label>
                                     <div className="member-trainer-choice">
@@ -514,7 +467,6 @@ function MemberModal({
                                             />
                                             Yes
                                         </label>
-
                                         <label>
                                             <input
                                                 type="radio"
@@ -532,11 +484,9 @@ function MemberModal({
                                         </label>
                                     </div>
                                 </div>
-
                                 {form.trainerRequired && (
                                     <div className="member-field">
                                         <label>Select Trainer *</label>
-
                                         <select
                                             className="member-plain-input"
                                             name="assignedTrainer"
@@ -550,7 +500,6 @@ function MemberModal({
                                                     ? "Loading trainers..."
                                                     : "Select matching trainer"}
                                             </option>
-
                                             {matchingTrainers.map((trainer) => (
                                                 <option
                                                     key={trainer._id}
@@ -566,7 +515,6 @@ function MemberModal({
                                                 </option>
                                             ))}
                                         </select>
-
                                         {!trainersLoading && matchingTrainers.length === 0 && (
                                             <p className="member-field-hint">
                                                 No active trainer is available for the selected training type.
@@ -576,29 +524,8 @@ function MemberModal({
                                     </div>
                                 )}
                             </div>
-
-                            <div className="member-extra-section">
-                                <h3>Payment Reminder</h3>
-
-                                <div className="member-field">
-                                    <label>Reminder Date</label>
-                                    <div className="member-input-wrap">
-                                        <CalendarDays size={17} />
-                                        <input
-                                            type="date"
-                                            name="reminderDate"
-                                            value={form.reminderDate}
-                                            onChange={update}
-                                        />
-                                    </div>
-                                    <p className="member-field-hint">
-                                        Select the date on which you want to follow up for pending payment.
-                                    </p>
-                                </div>
-                            </div>
                         </>
                     )}
-
                     <div className="member-form-grid membership-fields">
                         <div className="member-field">
                             <label>
@@ -617,7 +544,6 @@ function MemberModal({
                                 />
                             </div>
                         </div>
-
                         <div className="member-field">
                             <label>Membership Tenure *</label>
                             <div className="member-input-wrap">
@@ -634,7 +560,6 @@ function MemberModal({
                             </div>
                         </div>
                     </div>
-
                     <div className="membership-end-preview">
                         <div>
                             <span>MEMBERSHIP END DATE</span>
@@ -642,9 +567,25 @@ function MemberModal({
                         </div>
                         <CalendarDays size={23} />
                     </div>
-
+                    <div className="member-extra-section">
+                        <h3>Payment Reminder</h3>
+                        <div className="member-field">
+                            <label>Reminder Date</label>
+                            <div className="member-input-wrap">
+                                <CalendarDays size={17} />
+                                <input
+                                    type="date"
+                                    name="reminderDate"
+                                    value={form.reminderDate}
+                                    onChange={update}
+                                />
+                            </div>
+                            <p className="member-field-hint">
+                                Select the date on which you want to follow up for pending payment.
+                            </p>
+                        </div>
+                    </div>
                     {error && <div className="member-error">{error}</div>}
-
                     <div className="member-modal-actions">
                         <button
                             type="button"
@@ -654,7 +595,6 @@ function MemberModal({
                         >
                             Cancel
                         </button>
-
                         <button
                             type="submit"
                             className="member-submit-btn"
@@ -880,8 +820,9 @@ export function GymMembers() {
         } catch (error) {
             return {
                 error:
-                    error.response?.data?.message ||
-                    "Something went wrong. Please try again."
+                    typeof error.response?.data?.message === "string"
+                        ? error.response.data.message
+                        : "Something went wrong. Please try again."
             };
         } finally {
             setSaving(false);
