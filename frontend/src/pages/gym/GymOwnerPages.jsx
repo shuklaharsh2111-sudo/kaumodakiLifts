@@ -76,6 +76,21 @@ function getTodayString() {
     const day = String(date.getDate()).padStart(2, "0");
     return `${year}-${month}-${day}`;
 }
+
+function isMembershipEndingOrExpired(endDate) {
+    if (!endDate) return false;
+
+    const expiryDate = endDate instanceof Date
+        ? endDate.toISOString().slice(0, 10)
+        : String(endDate).slice(0, 10);
+
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(expiryDate)) {
+        return false;
+    }
+
+    return expiryDate <= getTodayString();
+}
+
 function getDateString(date) {
     const value = new Date(date);
     return [
@@ -938,14 +953,24 @@ export function GymMembers() {
                                         <td>{formatDate(member.membershipStartDate)}</td>
                                         <td>{formatDate(member.membershipEndDate)}</td>
                                         <td>
+
                                             <span
                                                 className={`membership-badge ${member.membershipStatus === "Active"
-                                                    ? "active"
-                                                    : "expired"
+                                                        ? "active"
+                                                        : "expired"
+                                                    } ${isMembershipEndingOrExpired(member.membershipEndDate)
+                                                        ? "expiry-alert"
+                                                        : ""
                                                     }`}
+                                                title={
+                                                    isMembershipEndingOrExpired(member.membershipEndDate)
+                                                        ? "Membership expired or expires today!"
+                                                        : member.membershipStatus
+                                                }
                                             >
                                                 {member.membershipStatus}
                                             </span>
+
                                         </td>
                                         <td>
                                             <div className="member-action-buttons">
