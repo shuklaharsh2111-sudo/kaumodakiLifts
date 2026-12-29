@@ -540,237 +540,272 @@ export const renewMembership = async (req, res) => {
     }
 };
 
+
 // IMPORT MULTIPLE MEMBERS FROM EXCEL
 export const importMembers = async (req, res) => {
-    try {
-        const { members } = req.body;
+  try {
+    const { members } = req.body;
 
-        if (!req.user.gymId) {
-            return res.status(403).json({
-                message: "Gym account not found."
-            });
-        }
-
-        if (!Array.isArray(members) || members.length === 0) {
-            return res.status(400).json({
-                message: "Excel file does not contain any member records."
-            });
-        }
-
-        if (members.length > 500) {
-            return res.status(400).json({
-                message: "You can import a maximum of 500 members at a time."
-            });
-        }
-
-        const gym = await Gym.findById(req.user.gymId);
-
-        if (!gym || gym.status !== "active") {
-            return res.status(403).json({
-                message: "Your gym account is unavailable."
-            });
-        }
-
-        const imported = [];
-        const failed = [];
-        const seenEmails = new Set();
-
-        for (let index = 0; index < members.length; index++) {
-            const row = members[index];
-            const rowNumber = index + 2;
-
-            try {
-                const name = String(row.name || "").trim();
-                const email = String(row.email || "").trim().toLowerCase();
-                const phone = String(row.phone || "").trim();
-
-                if (!name || !email || !phone) {
-                    throw new Error(
-                        "Name, email and contact number are required."
-                    );
-                }
-
-                if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-                    throw new Error("Invalid email address.");
-                }
-
-                if (seenEmails.has(email)) {
-                    throw new Error(
-                        "Duplicate email found in this Excel file."
-                    );
-                }
-
-                seenEmails.add(email);
-
-                const existingMember = await User.findOne({ email });
-
-                if (existingMember) {
-                    throw new Error(
-                        "This email is already registered."
-                    );
-                }
-
-                // TRAINING TYPE
-                const trainingTypes = Array.isArray(row.trainingTypes)
-                    ? row.trainingTypes
-                    : String(row.trainingTypes || "")
-                        .split(",")
-                        .map(item => item.trim())
-                        .filter(Boolean);
-
-                const customTrainingType = String(
-                    row.customTrainingType || ""
-                ).trim();
-
-                const training = validateTraining(
-                    trainingTypes,
-                    customTrainingType
-                );
-
-                if (training.error) {
-                    throw new Error(training.error);
-                }
-
-                // MEMBERSHIP DATES
-                const startDateValue = String(
-                    row.membershipStartDate || ""
-                ).trim();
-
-                const endDateValue = String(
-                    row.membershipEndDate || ""
-                ).trim();
-
-                const startDate = parseDateOnly(startDateValue);
-                const endDate = parseDateOnly(endDateValue);
-
-                if (!startDate || !endDate) {
-                    throw new Error(
-                        "Valid membership start and end dates are required (YYYY-MM-DD)."
-                    );
-                }
-
-                const tenure =
-                    (endDate.getUTCFullYear() - startDate.getUTCFullYear()) * 12 +
-                    (endDate.getUTCMonth() - startDate.getUTCMonth());
-
-                if (
-                    !Number.isInteger(tenure) ||
-                    tenure < 1 ||
-                    tenure > 120
-                ) {
-                    throw new Error(
-                        "Membership duration must be between 1 and 120 months."
-                    );
-                }
-
-                const membership = validateMembership(
-                    startDateValue,
-                    tenure
-                );
-
-                if (
-                    membership.error ||
-                    membership.membershipEndDate.getTime() !== endDate.getTime()
-                ) {
-                    throw new Error(
-                        "End date does not match the membership duration."
-                    );
-                }
-
-                // PAYMENT DETAILS
-                const payment = validatePayment(
-                    row.amountToBePaid ?? 0,
-                    row.amountPaid ?? 0
-                );
-
-                if (payment.error) {
-                    throw new Error(payment.error);
-                }
-
-                // OPTIONAL REMINDER
-                const reminderDate = String(row.reminderDate || "").trim();
-                const parsedReminderDate = parseOptionalDate(reminderDate);
-
-                if (reminderDate && !parsedReminderDate) {
-                    throw new Error("Invalid payment reminder date.");
-                }
-
-                // OPTIONAL TRAINER ASSIGNMENT
-                const trainerRequired =
-                    row.trainerRequired === true ||
-                    String(row.trainerRequired).toLowerCase() === "true" ||
-                    String(row.trainerRequired) === "1";
-
-                const trainerAssignment = await validateTrainerAssignment({
-                    trainerRequired,
-                    assignedTrainer: row.assignedTrainer,
-                    trainingTypes: training.trainingTypes,
-                    customTrainingType: training.customTrainingType,
-                    gymId: req.user.gymId
-                });
-
-                if (trainerAssignment.error) {
-                    throw new Error(trainerAssignment.error);
-                }
-
-                const member = await User.create({
-                    name,
-                    email,
-                    phone,
-
-                    role: "member",
-                    gymId: req.user.gymId,
-                    status: "active",
-
-                    trainingTypes: training.trainingTypes,
-                    customTrainingType: training.customTrainingType,
-
-                    membershipStartDate: membership.membershipStartDate,
-                    membershipTenureMonths: membership.membershipTenureMonths,
-                    membershipEndDate: membership.membershipEndDate,
-
-                    amountToBePaid: payment.amountToBePaid,
-                    amountPaid: payment.amountPaid,
-                    pendingAmount: payment.pendingAmount,
-
-                    trainerRequired,
-                    assignedTrainer: trainerAssignment.assignedTrainer,
-
-                    reminderDate: parsedReminderDate
-                });
-
-                imported.push({
-                    row: rowNumber,
-                    name: member.name,
-                    email: member.email
-                });
-
-            } catch (error) {
-                failed.push({
-                    row: rowNumber,
-                    name: String(row.name || ""),
-                    email: String(row.email || ""),
-                    reason: error.message || "Unable to import this member."
-                });
-            }
-        }
-
-        return res.status(200).json({
-            message: "Excel import completed.",
-            summary: {
-                total: members.length,
-                imported: imported.length,
-                failed: failed.length
-            },
-            imported,
-            failed
-        });
-
-    } catch (error) {
-        console.error("Import members error:", error);
-
-        return res.status(500).json({
-            message: "Unable to import members."
-        });
+    if (!req.user.gymId) {
+      return res.status(403).json({
+        message: "Gym account not found."
+      });
     }
+
+    if (!Array.isArray(members) || members.length === 0) {
+      return res.status(400).json({
+        message: "Excel file does not contain any member records."
+      });
+    }
+
+    if (members.length > 500) {
+      return res.status(400).json({
+        message: "You can import a maximum of 500 members at a time."
+      });
+    }
+
+    const gym = await Gym.findById(req.user.gymId);
+
+    if (!gym || gym.status !== "active") {
+      return res.status(403).json({
+        message: "Your gym account is unavailable."
+      });
+    }
+
+    const imported = [];
+    const failed = [];
+    const seenEmails = new Set();
+
+    for (let index = 0; index < members.length; index++) {
+      const row = members[index] || {};
+      const rowNumber = index + 2;
+
+      try {
+        // Only name is compulsory.
+        const name = String(row.name || "").trim();
+
+        if (!name) {
+          throw new Error("Member name is required.");
+        }
+
+        // Optional email and phone.
+        const email = String(row.email || "")
+          .trim()
+          .toLowerCase();
+
+        const phone = String(row.phone || "").trim();
+
+        if (
+          email &&
+          !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
+        ) {
+          throw new Error("Invalid email address.");
+        }
+
+        // Check duplicate emails only when email exists.
+        if (email) {
+          if (seenEmails.has(email)) {
+            throw new Error(
+              "Duplicate email found in this Excel file."
+            );
+          }
+
+          seenEmails.add(email);
+
+          const existingMember = await User.findOne({ email });
+
+          if (existingMember) {
+            throw new Error(
+              "This email is already registered."
+            );
+          }
+        }
+
+        // OPTIONAL TRAINING DETAILS
+        const trainingTypes = Array.isArray(row.trainingTypes)
+          ? row.trainingTypes
+              .map(type => String(type).trim())
+              .filter(Boolean)
+          : String(row.trainingTypes || "")
+              .split(/[,;+]/)
+              .map(type => type.trim())
+              .filter(Boolean);
+
+        const validTypes = trainingTypes.every(type =>
+          ALLOWED_TRAINING_TYPES.includes(type)
+        );
+
+        if (!validTypes) {
+          throw new Error("Invalid training type selected.");
+        }
+
+        const customTrainingType = String(
+          row.customTrainingType || ""
+        ).trim();
+
+        // OPTIONAL MEMBERSHIP DATES
+        const startDateValue = String(
+          row.membershipStartDate || ""
+        ).trim();
+
+        const endDateValue = String(
+          row.membershipEndDate || ""
+        ).trim();
+
+        const startDate = startDateValue
+          ? parseDateOnly(startDateValue)
+          : null;
+
+        const endDate = endDateValue
+          ? parseDateOnly(endDateValue)
+          : null;
+
+        if (startDateValue && !startDate) {
+          throw new Error("Invalid membership start date.");
+        }
+
+        if (endDateValue && !endDate) {
+          throw new Error("Invalid membership end date.");
+        }
+
+        let tenure = null;
+
+        // Calculate tenure only when both dates are provided.
+        if (startDate && endDate) {
+          const calculatedTenure =
+            (endDate.getUTCFullYear() - startDate.getUTCFullYear()) * 12 +
+            (endDate.getUTCMonth() - startDate.getUTCMonth());
+
+          const adjustedTenure =
+            endDate.getUTCDate() < startDate.getUTCDate()
+              ? calculatedTenure - 1
+              : calculatedTenure;
+
+          if (
+            !Number.isInteger(adjustedTenure) ||
+            adjustedTenure < 1 ||
+            adjustedTenure > 120
+          ) {
+            throw new Error(
+              "Membership end date must be after start date and within 120 months."
+            );
+          }
+
+          tenure = adjustedTenure;
+        }
+
+        // OPTIONAL PAYMENT DETAILS
+        const totalValue =
+          row.amountToBePaid === "" ||
+          row.amountToBePaid === null ||
+          row.amountToBePaid === undefined
+            ? 0
+            : Number(
+                String(row.amountToBePaid).replace(/[,₹\s]/g, "")
+              );
+
+        const paidValue =
+          row.amountPaid === "" ||
+          row.amountPaid === null ||
+          row.amountPaid === undefined
+            ? 0
+            : Number(
+                String(row.amountPaid).replace(/[,₹\s]/g, "")
+              );
+
+        const payment = validatePayment(
+          totalValue,
+          paidValue
+        );
+
+        if (payment.error) {
+          throw new Error(payment.error);
+        }
+
+        // OPTIONAL REMINDER DATE
+        const reminderDateValue = String(
+          row.reminderDate || ""
+        ).trim();
+
+        const parsedReminderDate = reminderDateValue
+          ? parseOptionalDate(reminderDateValue)
+          : null;
+
+        if (reminderDateValue && !parsedReminderDate) {
+          throw new Error("Invalid payment reminder date.");
+        }
+
+        // Excel import does not assign trainers automatically.
+        const member = await User.create({
+          name,
+
+          ...(email ? { email } : {}),
+          ...(phone ? { phone } : {}),
+
+          role: "member",
+          gymId: req.user.gymId,
+          status: "active",
+
+          trainingTypes,
+          customTrainingType,
+
+          membershipStartDate: startDate,
+          membershipTenureMonths: tenure,
+          membershipEndDate: endDate,
+
+          amountToBePaid: payment.amountToBePaid,
+          amountPaid: payment.amountPaid,
+          pendingAmount: payment.pendingAmount,
+
+          trainerRequired: false,
+          assignedTrainer: null,
+
+          reminderDate: parsedReminderDate
+        });
+
+        imported.push({
+          row: rowNumber,
+          name: member.name,
+          email: member.email || ""
+        });
+
+      } catch (error) {
+        if (error.code === 11000) {
+          failed.push({
+            row: rowNumber,
+            name: String(row.name || ""),
+            email: String(row.email || ""),
+            reason: "This email is already registered."
+          });
+
+          continue;
+        }
+
+        failed.push({
+          row: rowNumber,
+          name: String(row.name || ""),
+          email: String(row.email || ""),
+          reason: error.message || "Unable to import this member."
+        });
+      }
+    }
+
+    return res.status(200).json({
+      message: "Excel import completed.",
+      summary: {
+        total: members.length,
+        imported: imported.length,
+        failed: failed.length
+      },
+      imported,
+      failed
+    });
+
+  } catch (error) {
+    console.error("Import members error:", error);
+
+    return res.status(500).json({
+      message: "Unable to import members."
+    });
+  }
 };

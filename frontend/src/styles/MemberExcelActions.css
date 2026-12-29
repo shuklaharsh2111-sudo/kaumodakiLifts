@@ -1,0 +1,194 @@
+
+.excel-mapping-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 9999;
+    background: rgba(20, 15, 15, 0.62);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 18px;
+}
+
+.excel-mapping-modal {
+    width: min(680px, 100%);
+    max-height: 90vh;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    background: var(--surface, #fff);
+    color: var(--text, #252525);
+    border-radius: 14px;
+    box-shadow: 0 20px 70px rgba(0, 0, 0, 0.25);
+}
+
+.excel-mapping-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 19px 22px;
+    border-bottom: 1px solid var(--border, #e8e1d8);
+}
+
+.excel-mapping-header h2 {
+    margin: 0;
+    font-size: 19px;
+}
+
+.excel-mapping-header p {
+    margin: 5px 0 0;
+    color: var(--muted, #777);
+    font-size: 12px;
+}
+
+.excel-mapping-header button {
+    border: 0;
+    background: transparent;
+    color: inherit;
+    cursor: pointer;
+}
+
+.excel-mapping-body {
+    padding: 20px 22px;
+    overflow-y: auto;
+}
+
+.excel-mapping-description {
+    margin: 0 0 16px;
+    font-size: 13px;
+    line-height: 1.6;
+    color: var(--muted, #777);
+}
+
+.excel-header-toggle {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    padding: 12px;
+    margin-bottom: 16px;
+    border-radius: 8px;
+    background: var(--background, #f7f5f1);
+    font-size: 13px;
+    cursor: pointer;
+}
+
+.excel-header-toggle input {
+    accent-color: var(--primary, #700e17);
+    width: 16px;
+    height: 16px;
+}
+
+.excel-mapping-list {
+    display: grid;
+    gap: 11px;
+}
+
+.excel-mapping-row {
+    display: grid;
+    grid-template-columns: 1fr 1.2fr;
+    gap: 14px;
+    align-items: center;
+}
+
+.excel-mapping-row label {
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.excel-mapping-row label span {
+    color: #c0392b;
+}
+
+.excel-mapping-row select {
+    width: 100%;
+    min-width: 0;
+    height: 39px;
+    padding: 0 10px;
+    border: 1px solid var(--border, #ded8d0);
+    border-radius: 7px;
+    background: var(--surface, #fff);
+    color: var(--text, #252525);
+    font-size: 12px;
+}
+
+.excel-import-info {
+    display: flex;
+    align-items: flex-start;
+    gap: 9px;
+    margin-top: 18px;
+    padding: 12px;
+    border-radius: 8px;
+    background: #fff6e5;
+    color: #805b19;
+    font-size: 12px;
+    line-height: 1.5;
+}
+
+.excel-import-info svg {
+    flex-shrink: 0;
+}
+
+.excel-mapping-footer {
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+    padding: 15px 22px;
+    border-top: 1px solid var(--border, #e8e1d8);
+}
+
+.excel-cancel-btn,
+.excel-confirm-btn {
+    min-height: 39px;
+    padding: 0 15px;
+    border-radius: 7px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.excel-cancel-btn {
+    border: 1px solid var(--border, #ded8d0);
+    background: transparent;
+    color: var(--text, #333);
+}
+
+.excel-confirm-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    border: 1px solid var(--primary, #700e17);
+    background: var(--primary, #700e17);
+    color: white;
+}
+
+.excel-confirm-btn:disabled,
+.excel-cancel-btn:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+@media (max-width: 600px) {
+    .excel-mapping-overlay {
+        padding: 8px;
+    }
+
+    .excel-mapping-modal {
+        max-height: 94vh;
+    }
+
+    .excel-mapping-header,
+    .excel-mapping-body {
+        padding-left: 15px;
+        padding-right: 15px;
+    }
+
+    .excel-mapping-row {
+        grid-template-columns: 1fr;
+        gap: 6px;
+    }
+
+    .excel-mapping-footer {
+        padding: 12px 15px;
+    }
+}
