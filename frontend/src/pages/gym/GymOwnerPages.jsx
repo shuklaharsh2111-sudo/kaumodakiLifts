@@ -24,6 +24,7 @@ import {
     Power
 } from "lucide-react";
 import api from "../../services/api";
+import MemberExcelActions from "./members/MemberExcelActions";
 const TRAINING_OPTIONS = [
     "Weight Training",
     "Cardio",
@@ -873,6 +874,7 @@ export function GymMembers() {
                             </button>
                         )}
                     </div>
+                    <MemberExcelActions onImported={fetchMembers} />
                 </div>
                 {loading ? (
                     <div className="members-empty-state">
