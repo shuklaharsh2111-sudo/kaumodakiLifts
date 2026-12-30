@@ -289,6 +289,7 @@ export const addMember = async (req, res) => {
             membershipStartDate: membership.membershipStartDate,
             membershipTenureMonths: membership.membershipTenureMonths,
             membershipEndDate: membership.membershipEndDate,
+            membershipPlanAmount: payment.amountToBePaid,
             amountToBePaid: payment.amountToBePaid,
             amountPaid: payment.amountPaid,
             pendingAmount: payment.pendingAmount,
@@ -458,6 +459,7 @@ export const updateMember = async (req, res) => {
         member.membershipStartDate = membership.membershipStartDate;
         member.membershipTenureMonths = membership.membershipTenureMonths;
         member.membershipEndDate = membership.membershipEndDate;
+        member.membershipPlanAmount = payment.amountToBePaid;
         member.amountToBePaid = payment.amountToBePaid;
         member.amountPaid = payment.amountPaid;
         member.pendingAmount = payment.pendingAmount;
@@ -489,51 +491,161 @@ export const updateMember = async (req, res) => {
     }
 };
 // RENEW MEMBERSHIP
+
 export const renewMembership = async (req, res) => {
     try {
         const { id } = req.params;
-        const { membershipStartDate, membershipTenureMonths } = req.body;
+
+        const {
+            membershipStartDate,
+            membershipTenureMonths,
+            newPlanAmount,
+            amountReceivedNow,
+            reminderDate
+        } = req.body;
+
         if (!mongoose.Types.ObjectId.isValid(id)) {
-            return res.status(400).json({ message: "Invalid member ID." });
+            return res.status(400).json({
+                message: "Invalid member ID."
+            });
         }
+
         const member = await User.findOne({
             _id: id,
             gymId: req.user.gymId,
             role: "member"
         });
+
         if (!member) {
             return res.status(404).json({
                 message: "Member not found."
             });
         }
+
         const membership = validateMembership(
             membershipStartDate,
             membershipTenureMonths
         );
+
         if (membership.error) {
             return res.status(400).json({
                 message: membership.error
             });
         }
-        member.membershipStartDate = membership.startDate;
-        member.membershipTenureMonths = membership.tenure;
-        member.membershipEndDate = membership.endDate;
+
+        const planAmount = Number(newPlanAmount);
+        const receivedAmount = Number(amountReceivedNow);
+
+        if (
+            !Number.isFinite(planAmount) ||
+            planAmount < 0 ||
+            !Number.isFinite(receivedAmount) ||
+            receivedAmount < 0
+        ) {
+            return res.status(400).json({
+                message: "Please enter valid renewal payment amounts."
+            });
+        }
+
+        const previousPlanAmount = Number(
+            member.membershipPlanAmount ?? member.amountToBePaid ?? 0
+        );
+
+        const previousPaidAmount = Number(member.amountPaid || 0);
+
+        const previousPendingAmount = Math.max(
+            0,
+            Number(
+                member.pendingAmount ??
+                (Number(member.amountToBePaid || 0) - previousPaidAmount)
+            )
+        );
+
+        const totalDue = previousPendingAmount + planAmount;
+
+        if (receivedAmount > totalDue) {
+            return res.status(400).json({
+                message: "Amount received cannot be greater than total payable amount."
+            });
+        }
+
+        const parsedReminderDate = parseOptionalDate(reminderDate);
+
+        if (reminderDate && !parsedReminderDate) {
+            return res.status(400).json({
+                message: "Please provide a valid payment reminder date."
+            });
+        }
+
+        const remainingPending = totalDue - receivedAmount;
+
+        // Preserve the previous membership before updating it.
+        member.membershipHistory.push({
+            membershipStartDate: member.membershipStartDate,
+            membershipEndDate: member.membershipEndDate,
+            membershipTenureMonths: member.membershipTenureMonths,
+            membershipPlanAmount: previousPlanAmount,
+            amountToBePaid: Number(member.amountToBePaid || 0),
+            amountPaid: previousPaidAmount,
+            pendingAmount: previousPendingAmount,
+            renewedAt: new Date()
+        });
+
+        // Update current membership.
+        member.membershipStartDate = membership.membershipStartDate;
+        member.membershipTenureMonths = membership.membershipTenureMonths;
+        member.membershipEndDate = membership.membershipEndDate;
+
+        member.membershipPlanAmount = planAmount;
+        member.amountToBePaid = totalDue;
+        member.amountPaid = receivedAmount;
+        member.pendingAmount = remainingPending;
+
+        member.reminderDate = parsedReminderDate;
         member.status = "active";
+
         await member.save();
-        return res.json({
+
+        // Record the payment actually received during renewal.
+        if (receivedAmount > 0) {
+            await Payment.create({
+                gymId: req.user.gymId,
+                memberId: member._id,
+                amount: receivedAmount,
+                paymentDate: new Date(),
+                paymentMethod: "other",
+                note: "Membership renewal payment"
+            });
+        }
+
+        return res.status(200).json({
             message: "Membership renewed successfully.",
             member: {
                 ...member.toObject(),
-                membershipStatus: getMembershipStatus(member.membershipEndDate)
+                membershipStatus: getMembershipStatus(
+                    member.membershipEndDate
+                )
+            },
+            calculation: {
+                previousPlanAmount,
+                previousPaidAmount,
+                previousPendingAmount,
+                newPlanAmount: planAmount,
+                totalDue,
+                amountReceivedNow: receivedAmount,
+                remainingPending
             }
         });
+
     } catch (error) {
         console.error("Renew membership error:", error);
+
         return res.status(500).json({
             message: "Unable to renew membership."
         });
     }
 };
+
 // IMPORT MULTIPLE MEMBERS FROM EXCEL
 export const importMembers = async (req, res) => {
     try {
@@ -702,6 +814,7 @@ export const importMembers = async (req, res) => {
                     membershipStartDate: startDate,
                     membershipTenureMonths: tenure,
                     membershipEndDate: endDate,
+                    membershipPlanAmount: payment.amountToBePaid,
                     amountToBePaid: payment.amountToBePaid,
                     amountPaid: payment.amountPaid,
                     pendingAmount: payment.pendingAmount,

@@ -167,6 +167,8 @@ const initialForm = {
     membershipStartDate: getTodayString(),
     membershipTenureMonths: "1",
     amountToBePaid: "0",
+    renewalPlanAmount: "0",
+    renewalAmountReceivedNow: "0",
     amountPaid: "0",
     trainerRequired: false,
     assignedTrainer: "",
@@ -201,7 +203,11 @@ function MemberModal({
                 assignedTrainer: member.assignedTrainer?._id || member.assignedTrainer || "",
                 reminderDate: member.reminderDate
                     ? getDateString(member.reminderDate)
-                    : ""
+                    : "",
+                renewalPlanAmount: String(
+                    member.membershipPlanAmount || member.amountToBePaid || 0
+                ),
+                renewalAmountReceivedNow: "0"
             });
         } else {
             setForm({
@@ -237,6 +243,30 @@ function MemberModal({
     const totalAmount = Number(form.amountToBePaid || 0);
     const paidAmount = Number(form.amountPaid || 0);
     const pendingAmount = Math.max(0, totalAmount - paidAmount);
+    const previousPlanAmount = Number(
+        member?.membershipPlanAmount || member?.amountToBePaid || 0
+    );
+    const previousPaidAmount = Number(member?.amountPaid || 0);
+    const previousPendingAmount = Math.max(
+        0,
+        Number(
+            member?.pendingAmount ??
+            (Number(member?.amountToBePaid || 0) - previousPaidAmount)
+        )
+    );
+    const renewalPlanAmount = Number(form.renewalPlanAmount || 0);
+    const renewalReceivedAmount = Number(
+        form.renewalAmountReceivedNow || 0
+    );
+    const renewalTotalDue =
+        previousPendingAmount + renewalPlanAmount;
+    const renewalPendingAmount =
+        renewalTotalDue - renewalReceivedAmount;
+    const formatMoney = (amount) =>
+        `₹${Number(amount || 0).toLocaleString("en-IN", {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2
+        })}`;
     const update = (e) => {
         const { name, value } = e.target;
         setForm((previous) => ({
@@ -301,6 +331,23 @@ function MemberModal({
             setError("Please provide a valid membership duration.");
             return;
         }
+        if (mode === "renew") {
+            if (
+                !Number.isFinite(renewalPlanAmount) ||
+                !Number.isFinite(renewalReceivedAmount) ||
+                renewalPlanAmount < 0 ||
+                renewalReceivedAmount < 0
+            ) {
+                setError("Please enter valid renewal payment amounts.");
+                return;
+            }
+            if (renewalReceivedAmount > renewalTotalDue) {
+                setError(
+                    "Amount received cannot be greater than total payable amount."
+                );
+                return;
+            }
+        }
         if (mode !== "renew") {
             if (
                 !Number.isFinite(totalAmount) ||
@@ -335,7 +382,9 @@ function MemberModal({
             amountPaid: paidAmount,
             trainerRequired: mode === "renew" ? undefined : form.trainerRequired,
             assignedTrainer: mode === "renew" ? undefined : form.assignedTrainer,
-            reminderDate: mode === "renew" ? undefined : form.reminderDate
+            reminderDate: form.reminderDate,
+            renewalPlanAmount,
+            renewalAmountReceivedNow: renewalReceivedAmount
         });
         if (result?.error) {
             setError(result.error);
@@ -611,6 +660,105 @@ function MemberModal({
                             </div>
                         </div>
                     </div>
+
+                    {mode === "renew" && (
+                        <div className="member-extra-section">
+                            <h3>Previous Membership Details</h3>
+
+                            <div className="member-form-grid">
+                                <div className="member-field">
+                                    <label>Previous Plan Amount</label>
+                                    <div className="member-pending-preview">
+                                        {formatMoney(previousPlanAmount)}
+                                    </div>
+                                </div>
+
+                                <div className="member-field">
+                                    <label>Previous Amount Paid</label>
+                                    <div className="member-pending-preview">
+                                        {formatMoney(previousPaidAmount)}
+                                    </div>
+                                </div>
+
+                                <div className="member-field">
+                                    <label>Previous Pending Amount</label>
+                                    <div className="member-pending-preview">
+                                        {formatMoney(previousPendingAmount)}
+                                    </div>
+                                </div>
+
+                                <div className="member-field">
+                                    <label>Previous Duration</label>
+                                    <div className="member-pending-preview">
+                                        {member?.membershipTenureMonths || 0} Months
+                                    </div>
+                                </div>
+                            </div>
+
+                            <h3 style={{ marginTop: "22px" }}>
+                                New Membership Payment
+                            </h3>
+
+                            <div className="member-form-grid">
+                                <div className="member-field">
+                                    <label>New Plan Amount (₹) *</label>
+                                    <div className="member-input-wrap">
+                                        <IndianRupee size={17} />
+                                        <input
+                                            type="number"
+                                            name="renewalPlanAmount"
+                                            min="0"
+                                            step="0.01"
+                                            value={form.renewalPlanAmount}
+                                            onChange={update}
+                                            required
+                                        />
+                                    </div>
+                                    <p className="member-field-hint">
+                                        You can update the previous plan amount.
+                                    </p>
+                                </div>
+
+                                <div className="member-field">
+                                    <label>Amount Received Now (₹) *</label>
+                                    <div className="member-input-wrap">
+                                        <IndianRupee size={17} />
+                                        <input
+                                            type="number"
+                                            name="renewalAmountReceivedNow"
+                                            min="0"
+                                            step="0.01"
+                                            value={form.renewalAmountReceivedNow}
+                                            onChange={update}
+                                            required
+                                        />
+                                    </div>
+                                </div>
+
+                                <div className="member-field">
+                                    <label>Previous Pending Carried Forward</label>
+                                    <div className="member-pending-preview">
+                                        {formatMoney(previousPendingAmount)}
+                                    </div>
+                                </div>
+
+                                <div className="member-field">
+                                    <label>Total Payable</label>
+                                    <div className="member-pending-preview">
+                                        {formatMoney(renewalTotalDue)}
+                                    </div>
+                                </div>
+
+                                <div className="member-field full-width">
+                                    <label>Remaining Pending Amount</label>
+                                    <div className="member-pending-preview">
+                                        {formatMoney(renewalPendingAmount)}
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    )}
+
                     <div className="membership-end-preview">
                         <div>
                             <span>MEMBERSHIP END DATE</span>
@@ -666,23 +814,17 @@ function MemberModal({
     );
 }
 // OVERVIEW
-
 export function GymOverview() {
     const [totalTrainers, setTotalTrainers] = useState(0);
-
     const [memberStats, setMemberStats] = useState({
         total: 0,
         active: 0,
         expired: 0
     });
-
     const [monthlyPayments, setMonthlyPayments] = useState(0);
-
     const [statsLoading, setStatsLoading] = useState(true);
     const [paymentsLoading, setPaymentsLoading] = useState(true);
-
     const { user } = useOutletContext();
-
     useEffect(() => {
         const fetchTrainerCount = async () => {
             try {
@@ -692,16 +834,13 @@ export function GymOverview() {
                 console.error("Unable to fetch trainer count:", error);
             }
         };
-
         fetchTrainerCount();
     }, []);
-
     useEffect(() => {
         const fetchMemberStats = async () => {
             try {
                 const { data } = await api.get("/members");
                 const members = data.members || [];
-
                 setMemberStats({
                     total: members.length,
                     active: members.filter(
@@ -717,15 +856,12 @@ export function GymOverview() {
                 setStatsLoading(false);
             }
         };
-
         fetchMemberStats();
     }, []);
-
     useEffect(() => {
         const fetchMonthlyPayments = async () => {
             try {
                 const { data } = await api.get("/members/monthly-payments");
-
                 setMonthlyPayments(Number(data.totalAmount || 0));
             } catch (error) {
                 console.error("Unable to fetch monthly payments:", error);
@@ -734,10 +870,8 @@ export function GymOverview() {
                 setPaymentsLoading(false);
             }
         };
-
         fetchMonthlyPayments();
     }, []);
-
     const stats = [
         {
             label: "Total Members",
@@ -755,7 +889,6 @@ export function GymOverview() {
             icon: CalendarCheck
         }
     ];
-
     const overviewStats = [
         {
             label: "Total Trainers",
@@ -777,26 +910,21 @@ export function GymOverview() {
             icon: Wallet
         }
     ];
-
     return (
         <>
             <PageHeader
                 title="Overview"
                 description={`Welcome to your gym dashboard, ${user.name}.`}
             />
-
             <div className="compact-member-stats">
                 {stats.map(item => {
                     const Icon = item.icon;
-
                     return (
                         <div className="compact-stat-item" key={item.label}>
                             <div className="compact-stat-icon">
                                 <Icon size={17} />
                             </div>
-
                             <span>{item.label}</span>
-
                             <strong>
                                 {statsLoading ? "..." : item.value}
                             </strong>
@@ -804,24 +932,20 @@ export function GymOverview() {
                     );
                 })}
             </div>
-
             <div className="overview-grid">
                 {overviewStats.map(item => {
                     const Icon = item.icon;
-
                     return (
                         <div className="overview-card" key={item.label}>
                             <div className="overview-card-icon">
                                 <Icon size={21} />
                             </div>
-
                             <p>{item.label}</p>
                             <h2>{item.value}</h2>
                         </div>
                     );
                 })}
             </div>
-
             <div className="overview-section">
                 <h2>Welcome to Kaumodaki Lifts</h2>
                 <p>
@@ -832,7 +956,6 @@ export function GymOverview() {
         </>
     );
 }
-
 // MEMBERS
 export function GymMembers() {
     const { user } = useOutletContext();
@@ -929,7 +1052,12 @@ export function GymMembers() {
                         membershipStartDate: form.membershipStartDate,
                         membershipTenureMonths: Number(
                             form.membershipTenureMonths
-                        )
+                        ),
+                        newPlanAmount: Number(form.renewalPlanAmount),
+                        amountReceivedNow: Number(
+                            form.renewalAmountReceivedNow
+                        ),
+                        reminderDate: form.reminderDate || null
                     }
                 );
             } else {
