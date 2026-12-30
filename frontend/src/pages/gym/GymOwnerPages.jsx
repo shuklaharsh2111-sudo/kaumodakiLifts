@@ -666,8 +666,23 @@ function MemberModal({
     );
 }
 // OVERVIEW
+
 export function GymOverview() {
     const [totalTrainers, setTotalTrainers] = useState(0);
+
+    const [memberStats, setMemberStats] = useState({
+        total: 0,
+        active: 0,
+        expired: 0
+    });
+
+    const [monthlyPayments, setMonthlyPayments] = useState(0);
+
+    const [statsLoading, setStatsLoading] = useState(true);
+    const [paymentsLoading, setPaymentsLoading] = useState(true);
+
+    const { user } = useOutletContext();
+
     useEffect(() => {
         const fetchTrainerCount = async () => {
             try {
@@ -677,27 +692,23 @@ export function GymOverview() {
                 console.error("Unable to fetch trainer count:", error);
             }
         };
+
         fetchTrainerCount();
     }, []);
-    const { user } = useOutletContext();
-    const [memberStats, setMemberStats] = useState({
-        total: 0,
-        active: 0,
-        expired: 0
-    });
-    const [statsLoading, setStatsLoading] = useState(true);
+
     useEffect(() => {
         const fetchMemberStats = async () => {
             try {
                 const { data } = await api.get("/members");
                 const members = data.members || [];
+
                 setMemberStats({
                     total: members.length,
                     active: members.filter(
-                        (member) => member.membershipStatus === "Active"
+                        member => member.membershipStatus === "Active"
                     ).length,
                     expired: members.filter(
-                        (member) => member.membershipStatus === "Expired"
+                        member => member.membershipStatus === "Expired"
                     ).length
                 });
             } catch (error) {
@@ -706,8 +717,27 @@ export function GymOverview() {
                 setStatsLoading(false);
             }
         };
+
         fetchMemberStats();
     }, []);
+
+    useEffect(() => {
+        const fetchMonthlyPayments = async () => {
+            try {
+                const { data } = await api.get("/members/monthly-payments");
+
+                setMonthlyPayments(Number(data.totalAmount || 0));
+            } catch (error) {
+                console.error("Unable to fetch monthly payments:", error);
+                setMonthlyPayments(0);
+            } finally {
+                setPaymentsLoading(false);
+            }
+        };
+
+        fetchMonthlyPayments();
+    }, []);
+
     const stats = [
         {
             label: "Total Members",
@@ -725,26 +755,48 @@ export function GymOverview() {
             icon: CalendarCheck
         }
     ];
+
     const overviewStats = [
-        { label: "Total Trainers", value: totalTrainers, icon: Dumbbell },
-        { label: "Monthly Payments", value: "—", icon: CreditCard },
-        { label: "Monthly Expenses", value: "—", icon: Wallet }
+        {
+            label: "Total Trainers",
+            value: totalTrainers,
+            icon: Dumbbell
+        },
+        {
+            label: "Monthly Payments",
+            value: paymentsLoading
+                ? "..."
+                : `₹${monthlyPayments.toLocaleString("en-IN", {
+                    maximumFractionDigits: 2
+                })}`,
+            icon: CreditCard
+        },
+        {
+            label: "Monthly Expenses",
+            value: "—",
+            icon: Wallet
+        }
     ];
+
     return (
         <>
             <PageHeader
                 title="Overview"
                 description={`Welcome to your gym dashboard, ${user.name}.`}
             />
+
             <div className="compact-member-stats">
-                {stats.map((item) => {
+                {stats.map(item => {
                     const Icon = item.icon;
+
                     return (
                         <div className="compact-stat-item" key={item.label}>
                             <div className="compact-stat-icon">
                                 <Icon size={17} />
                             </div>
+
                             <span>{item.label}</span>
+
                             <strong>
                                 {statsLoading ? "..." : item.value}
                             </strong>
@@ -752,20 +804,24 @@ export function GymOverview() {
                     );
                 })}
             </div>
+
             <div className="overview-grid">
-                {overviewStats.map((item) => {
+                {overviewStats.map(item => {
                     const Icon = item.icon;
+
                     return (
                         <div className="overview-card" key={item.label}>
                             <div className="overview-card-icon">
                                 <Icon size={21} />
                             </div>
+
                             <p>{item.label}</p>
                             <h2>{item.value}</h2>
                         </div>
                     );
                 })}
             </div>
+
             <div className="overview-section">
                 <h2>Welcome to Kaumodaki Lifts</h2>
                 <p>
@@ -776,6 +832,7 @@ export function GymOverview() {
         </>
     );
 }
+
 // MEMBERS
 export function GymMembers() {
     const { user } = useOutletContext();

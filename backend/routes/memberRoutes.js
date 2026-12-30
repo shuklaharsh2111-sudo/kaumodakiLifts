@@ -8,7 +8,8 @@ import {
     getMembers,
     updateMember,
     renewMembership,
-    importMembers
+    importMembers,
+    getMonthlyPayments
 } from "../controllers/memberController.js";
 
 const router = express.Router();
@@ -16,9 +17,9 @@ const router = express.Router();
 router.use(protect, authorize("gym_owner"));
 
 router.get("/", getMembers);
-router.post("/", addMember);
+router.get("/monthly-payments", getMonthlyPayments);
 
-// Excel-imported rows are sent as JSON after frontend parsing.
+router.post("/", addMember);
 router.post("/import", importMembers);
 
 router.patch("/:id", updateMember);

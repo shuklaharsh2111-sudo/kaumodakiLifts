@@ -1,6 +1,4 @@
-
 import mongoose from "mongoose";
-
 const userSchema = new mongoose.Schema(
   {
     name: {
@@ -8,20 +6,17 @@ const userSchema = new mongoose.Schema(
       required: true,
       trim: true
     },
-
     email: {
       type: String,
       lowercase: true,
       trim: true,
       default: undefined
     },
-
     phone: {
       type: String,
       trim: true,
       default: undefined
     },
-
     password: {
       type: String,
       required: function () {
@@ -29,81 +24,67 @@ const userSchema = new mongoose.Schema(
       },
       select: false
     },
-
     role: {
       type: String,
       enum: ["gym_owner", "member"],
       default: "member"
     },
-
     gymId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "Gym",
       default: null
     },
-
     status: {
       type: String,
       enum: ["active", "inactive"],
       default: "active"
     },
-
     trainingTypes: {
       type: [String],
       default: []
     },
-
     customTrainingType: {
       type: String,
       trim: true,
       default: ""
     },
-
     membershipStartDate: {
       type: Date,
       default: null
     },
-
     membershipTenureMonths: {
       type: Number,
       default: null,
       min: 1
     },
-
     membershipEndDate: {
       type: Date,
       default: null
     },
-
     amountToBePaid: {
       type: Number,
       default: 0,
       min: 0
     },
-
     amountPaid: {
       type: Number,
       default: 0,
       min: 0
     },
-
     pendingAmount: {
       type: Number,
       default: 0,
       min: 0
     },
-
     trainerRequired: {
       type: Boolean,
       default: false
     },
-
     assignedTrainer: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "Trainer",
       default: null
     },
-
     reminderDate: {
       type: Date,
       default: null
@@ -113,7 +94,6 @@ const userSchema = new mongoose.Schema(
     timestamps: true
   }
 );
-
 userSchema.index(
   { email: 1 },
   {
@@ -123,11 +103,9 @@ userSchema.index(
     }
   }
 );
-
 userSchema.index({
   gymId: 1,
   role: 1,
   createdAt: -1
 });
-
 export default mongoose.model("User", userSchema);
