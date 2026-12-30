@@ -1727,3 +1727,30 @@
         gap: 18px;
     }
 }
+
+/* WHATSAPP MEMBERSHIP REMINDER BUTTON */
+
+.member-action-buttons .whatsapp-action-btn {
+    width: 34px;
+    height: 34px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid #25d366;
+    border-radius: 8px;
+    background: #e8fff0;
+    color: #128c4a;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.member-action-buttons .whatsapp-action-btn:hover {
+    background: #25d366;
+    color: #ffffff;
+    box-shadow: 0 3px 10px rgba(37, 211, 102, 0.25);
+    transform: translateY(-2px);
+}
+
+.member-action-buttons .whatsapp-action-btn svg {
+    flex-shrink: 0;
+}

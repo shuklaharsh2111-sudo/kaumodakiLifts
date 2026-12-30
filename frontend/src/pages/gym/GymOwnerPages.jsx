@@ -21,7 +21,8 @@ import {
     ChevronDown,
     IndianRupee,
     UserRound,
-    Power
+    Power,
+    MessageCircle
 } from "lucide-react";
 import api from "../../services/api";
 import MemberExcelActions from "./members/MemberExcelActions";
@@ -76,21 +77,16 @@ function getTodayString() {
     const day = String(date.getDate()).padStart(2, "0");
     return `${year}-${month}-${day}`;
 }
-
 function isMembershipEndingOrExpired(endDate) {
     if (!endDate) return false;
-
     const expiryDate = endDate instanceof Date
         ? endDate.toISOString().slice(0, 10)
         : String(endDate).slice(0, 10);
-
     if (!/^\d{4}-\d{2}-\d{2}$/.test(expiryDate)) {
         return false;
     }
-
     return expiryDate <= getTodayString();
 }
-
 function getDateString(date) {
     const value = new Date(date);
     return [
@@ -98,6 +94,45 @@ function getDateString(date) {
         String(value.getUTCMonth() + 1).padStart(2, "0"),
         String(value.getUTCDate()).padStart(2, "0")
     ].join("-");
+}
+// WHATSAPP MEMBERSHIP REMINDER HELPERS
+function isRenewalReminderDue(member) {
+    if (!member?.membershipEndDate) return false;
+    const expiryDate = getDateString(member.membershipEndDate);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(expiryDate)) {
+        return false;
+    }
+    return expiryDate <= getTodayString();
+}
+function getWhatsAppNumber(phone) {
+    if (!phone) return "";
+    let number = String(phone).replace(/\D/g, "");
+    // Indian 10-digit mobile number
+    if (number.length === 10) {
+        number = `91${number}`;
+    }
+    // Only accept a plausible international mobile number
+    if (number.length < 10 || number.length > 15) {
+        return "";
+    }
+    return number;
+}
+function createMembershipReminder(member, gymName) {
+    const expiryDate = getDateString(member.membershipEndDate);
+    const formattedDate = formatDate(member.membershipEndDate);
+    const today = getTodayString();
+    if (expiryDate === today) {
+        return `Hello ${member.name},
+        Your ${gymName} gym membership is expiring on (${formattedDate})
+        please renew your membership so your fitness journey continues without any interuption.
+        Thank you,
+        Team ${gymName}`;
+    }
+    return `Hello ${member.name},
+    Your ${gymName} gym membership has expired on ${formattedDate}
+    Please renew you membership so you can cotinue your fitness journey
+    Thank you,
+    Team ${gymName}`;
 }
 function addCalendarMonths(dateString, months) {
     if (!dateString || !months) return "";
@@ -743,6 +778,8 @@ export function GymOverview() {
 }
 // MEMBERS
 export function GymMembers() {
+    const { user } = useOutletContext();
+    const gymName = user?.gymName || user?.gym?.gymName || "KAUMODAKI LIFTS";
     const [members, setMembers] = useState([]);
     const [search, setSearch] = useState("");
     const [loading, setLoading] = useState(true);
@@ -795,6 +832,24 @@ export function GymMembers() {
         setMode("renew");
         setModalOpen(true);
         setNotice("");
+    };
+    const sendWhatsAppReminder = (member) => {
+        if (!member.phone) {
+            setNotice("Member contact number is not available.");
+            return;
+        }
+        if (!isRenewalReminderDue(member)) {
+            return;
+        }
+        const whatsappNumber = getWhatsAppNumber(member.phone);
+        if (!whatsappNumber) {
+            setNotice("Please check the member's mobile number.");
+            return;
+        }
+        const message = createMembershipReminder(member, gymName);
+        const whatsappUrl =
+            `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(message)}`;
+        window.open(whatsappUrl, "_blank", "noopener,noreferrer");
     };
     const saveMember = async (form) => {
         try {
@@ -953,11 +1008,10 @@ export function GymMembers() {
                                         <td>{formatDate(member.membershipStartDate)}</td>
                                         <td>{formatDate(member.membershipEndDate)}</td>
                                         <td>
-
                                             <span
                                                 className={`membership-badge ${member.membershipStatus === "Active"
-                                                        ? "active"
-                                                        : "expired"
+                                                    ? "active"
+                                                    : "expired"
                                                     } ${isMembershipEndingOrExpired(member.membershipEndDate)
                                                         ? "expiry-alert"
                                                         : ""
@@ -970,10 +1024,20 @@ export function GymMembers() {
                                             >
                                                 {member.membershipStatus}
                                             </span>
-
                                         </td>
                                         <td>
                                             <div className="member-action-buttons">
+                                                {isRenewalReminderDue(member) &&
+                                                    getWhatsAppNumber(member.phone) && (
+                                                        <button
+                                                            type="button"
+                                                            className="whatsapp-action-btn"
+                                                            title="Send membership renewal reminder on WhatsApp"
+                                                            onClick={() => sendWhatsAppReminder(member)}
+                                                        >
+                                                            <MessageCircle size={17} />
+                                                        </button>
+                                                    )}
                                                 <button
                                                     title="Edit member"
                                                     onClick={() => openEdit(member)}
